@@ -1,3 +1,4 @@
+import { completar, marcar } from '../scripts/campos.js';
 import { seleccionar } from '../scripts/selector.js';
 import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +13,14 @@ test('test', async ({ page }) => {
   destino.pathname = destino.pathname.replace(/\/(?:new\/?)?$/, '') + '/new';
   destino.hash = '';
   await page.goto(destino.href);
-  await page.getByText('Haz clic aquí o arrastra y').click();
-  await page.locator('input[type="file"]').first().setInputFiles(archivo);
+  const cargarCV = page.getByText('Haz clic aquí o arrastra y');
+  if (await cargarCV.isVisible()) await cargarCV.click();
+  const adjunto = page.locator('input[type="file"]').first();
+  if (await adjunto.count()) await adjunto.setInputFiles(archivo);
   // Esperar el procesamiento del CV sin recargar el formulario.
-  await expect(page.getByRole('textbox', { name: 'Nombre *', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/#step[23]$/, { timeout: 60_000 });
   await seleccionar(page, 'type_doc', 'Documento de identidad');
-  await page.getByRole('textbox', { name: 'N° de documento *' }).fill('40378049');
+  await completar(page.locator('input[id="dni"]'), '40378049');
   await seleccionar(page, 'type_phone_1', 'Celular/Móvil');
   await seleccionar(page, 'gender', 'Femenino');
   await seleccionar(page, 'location.country', 'Argentina', true);
@@ -26,12 +29,15 @@ test('test', async ({ page }) => {
   await seleccionar(page, 'bornObj.day', '20');
   await seleccionar(page, 'bornObj.month', 'Mayo');
   await seleccionar(page, 'bornObj.year', '1997', true);
-  await page.locator('input[id="permanent_address"]').fill('tomas guido 733');
+  // La empresa puede desactivar el campo de domicilio para esta oferta.
+  const domicilio = page.locator('input[id="permanent_address"]');
+  await completar(domicilio, 'tomas guido 733');
   const continuar = page.getByRole('button', { name: /^Continuar/ });
-  await expect(continuar).toBeEnabled();
-  await continuar.click();
+  if (await continuar.isVisible()) {
+    await expect(continuar).toBeEnabled();
+    await continuar.click();
+  }
   await expect(page).toHaveURL(/#step3$/);
-  await expect(page.locator('input[id="educations.0.area_education"]')).toBeVisible();
   // Cada selector se identifica por el campo, nunca por IDs react-select-N.
   const estudios = [
     { institucion: 'UBA', nivel: 'Universitario', mes: 'Agosto' },
@@ -71,20 +77,20 @@ test('test', async ({ page }) => {
   await seleccionar(page, 'posts.3.to_month', 'Marzo');
   await seleccionar(page, 'posts.4.from_month', 'Marzo');
   await seleccionar(page, 'posts.4.to_month', 'Septiembre');
-  await page.getByRole('textbox', { name: 'Linkedin' }).fill('www.linkedin.com/in/agustina-mendoza-b162b4178');
-  await page.getByText('Sí', { exact: true }).click();
-  await expect(page.locator('input[name="high_school_data"][value="si"]')).toBeChecked();
-  // La pregunta de disponibilidad no aparece en todas las ofertas.
-  if (await page.locator('input[name="answers.0.answer"]').count()) {
-    await page.getByText('Turno Tarde', { exact: true }).click();
-    await expect(page.locator('input[name="answers.0.answer"][value="Turno Tarde"]')).toBeChecked();
-  }
-  const privacidad = page.locator('input[id="termsConditions.hiring"]');
-  if (!(await privacidad.isChecked())) {
-    await page.locator('label[for="termsConditions.hiring"]').click();
-  }
-  await expect(privacidad).toBeChecked();
-  await page.getByRole('textbox', { name: 'Mensaje adicional' }).fill('Soy estudiante de Medicina, con formación en Gestión y Asistencia en Quirófano, RCP, DEA y Primeros Auxilios. Cuento con experiencia en administración, recepción de pacientes, gestión de turnos y atención al público. Actualmente, también realizo un voluntariado en el Hospital de Clínicas.\n\nMe interesa especialmente desarrollarme en el ámbito de la salud y me encantaría tener la oportunidad de formar parte de su equipo, aportando mis conocimientos, experiencia, compromiso y calidez en la atención al paciente.\n\nAgradezco que puedan considerar mi perfil para las búsquedas actuales o futuras que se ajusten a mi formación y experiencia. Quedo a disposición para una entrevista.');
+  await completar(page.locator('input[id="url_linkedin"]'), 'www.linkedin.com/in/agustina-mendoza-b162b4178');
+  await marcar(
+    page.locator('input[name="high_school_data"][value="si"]'),
+    page.getByText('Sí', { exact: true }),
+  );
+  await marcar(
+    page.locator('input[name="answers.0.answer"][value="Turno Tarde"]'),
+    page.getByText('Turno Tarde', { exact: true }),
+  );
+  await marcar(
+    page.locator('input[id="termsConditions.hiring"]'),
+    page.locator('label[for="termsConditions.hiring"]'),
+  );
+  await completar(page.getByRole('textbox', { name: /^Mensaje adicional/ }), 'Soy estudiante de Medicina, con formación en Gestión y Asistencia en Quirófano, RCP, DEA y Primeros Auxilios. Cuento con experiencia en administración, recepción de pacientes, gestión de turnos y atención al público. Actualmente, también realizo un voluntariado en el Hospital de Clínicas.\n\nMe interesa especialmente desarrollarme en el ámbito de la salud y me encantaría tener la oportunidad de formar parte de su equipo, aportando mis conocimientos, experiencia, compromiso y calidez en la atención al paciente.\n\nAgradezco que puedan considerar mi perfil para las búsquedas actuales o futuras que se ajusten a mi formación y experiencia. Quedo a disposición para una entrevista.');
   const enviar = page.getByRole('button', { name: 'Enviar postulación', exact: true });
   await expect(enviar).toBeEnabled();
   if (process.env.VALIDATE_ONLY === '1') {
