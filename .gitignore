@@ -1,0 +1,8 @@
+node_modules/
+test-results/
+playwright-report/
+playwright/.auth/
+.env
+.DS_Store
+archivos/*
+!archivos/ejemplo.txt

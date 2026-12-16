@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatizaciones</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 16px system-ui; background: #f5f5f5; color: #222; margin: 0; padding: 40px 20px; }
+  main { max-width: 600px; margin: auto; background: white; padding: 28px; border-radius: 12px; }
+  h1 { font-size: 24px; margin-top: 0; }
+  label { display: block; margin: 20px 0 6px; font-weight: 600; }
+  input, select, button { font: inherit; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
+  input, select { width: 100%; }
+  button { cursor: pointer; margin-top: 22px; background: #222; color: white; }
+  button + button { background: white; color: #222; }
+  button:disabled { opacity: .5; cursor: wait; }
+  small { display: block; color: #666; margin-top: 6px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 320px; overflow: auto; }
+</style>
+<main>
+  <h1>Automatizaciones</h1>
+  <form id="form">
+    <label for="url">URL</label>
+    <input id="url" type="url" placeholder="https://pagina.com">
+    <small>Vacía para probar el ejemplo local.</small>
+    <label for="test">Test</label>
+    <select id="test" required></select>
+    <label for="file">Archivo</label>
+    <select id="file" required></select>
+    <label for="upload">Cargar otro archivo</label>
+    <input id="upload" type="file">
+    <small>Se guarda en el proyecto y queda seleccionado. Máximo 25 MB.</small>
+    <button type="submit">Ejecutar test</button>
+    <button type="button" id="record">Abrir codegen</button>
+  </form>
+  <p id="status" role="status"></p>
+  <pre id="output"></pre>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  async function request(url, options) {
+    const res = await fetch(url, options);
+    const data = await res.json();
+    if (!res.ok) throw Error(data.error);
+    return data;
+  }
+  async function load() {
+    const data = await request('/options');
+    for (const [id, values] of [['test', data.tests], ['file', data.files]]) {
+      const previous = $(id).value;
+      $(id).replaceChildren(...values.map(value => new Option(value, value)));
+      if (values.includes(previous)) $(id).value = previous;
+    }
+  }
+  $('upload').onchange = async () => {
+    const file = $('upload').files[0];
+    if (!file) return;
+    try {
+      $('status').textContent = 'Cargando archivo…';
+      await request('/upload?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+      await load();
+      $('file').value = file.name;
+      $('status').textContent = 'Archivo listo.';
+    } catch (error) { $('status').textContent = error.message; }
+  };
+  async function run(action) {
+    if (!$('form').reportValidity()) return;
+    document.querySelectorAll('button').forEach(button => button.disabled = true);
+    $('status').textContent = action === 'codegen' ? 'Grabando. Cerrá el navegador al terminar.' : 'Ejecutando…';
+    $('output').textContent = '';
+    try {
+      const data = await request('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, url: $('url').value, test: $('test').value, file: $('file').value }) });
+      $('status').textContent = data.code === 0 ? 'Finalizado.' : 'La ejecución falló.';
+      $('output').textContent = data.output.replace(/\x1b\[[0-9;]*m/g, '');
+      await load();
+    } catch (error) { $('status').textContent = error.message; }
+    finally { document.querySelectorAll('button').forEach(button => button.disabled = false); }
+  }
+  $('form').onsubmit = event => { event.preventDefault(); run('test'); };
+  $('record').onclick = () => run('codegen');
+  load().catch(error => $('status').textContent = error.message);
+</script>
+</html>
