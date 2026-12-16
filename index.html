@@ -66,7 +66,7 @@
   async function run(action) {
     if (!$('form').reportValidity()) return;
     document.querySelectorAll('button').forEach(button => button.disabled = true);
-    $('status').textContent = action === 'codegen' ? 'Grabando. Cerrá el navegador al terminar.' : 'Ejecutando…';
+    $('status').textContent = action === 'codegen' ? 'Grabando. Cerrá el navegador al terminar.' : 'Ejecutando… Si se pausa, completá la página manualmente y pulsá Resume en Playwright Inspector.';
     $('output').textContent = '';
     try {
       const data = await request('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },

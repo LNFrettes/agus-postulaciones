@@ -1,6 +1,6 @@
 import { completar, marcar } from '../scripts/campos.js';
 import { seleccionar } from '../scripts/selector.js';
-import { test, expect } from '@playwright/test';
+import { test, expect, intervenir, revisarObligatorios } from '../scripts/control-manual.js';
 import { fileURLToPath } from 'node:url';
 
 const archivo = process.env.FILE_TO_UPLOAD || fileURLToPath(
@@ -32,12 +32,20 @@ test('test', async ({ page }) => {
   // La empresa puede desactivar el campo de domicilio para esta oferta.
   const domicilio = page.locator('input[id="permanent_address"]');
   await completar(domicilio, 'tomas guido 733');
+  test.setTimeout(0);
+  await revisarObligatorios(page);
   const continuar = page.getByRole('button', { name: /^Continuar/ });
   if (await continuar.isVisible()) {
     await expect(continuar).toBeEnabled();
     await continuar.click();
   }
-  await expect(page).toHaveURL(/#step3$/);
+  try {
+    await expect(page).toHaveURL(/#step3$/, { timeout: 8_000 });
+  } catch {
+    test.setTimeout(0);
+    await intervenir(page, 'No se pudo avanzar. Completá los campos pendientes y pulsá Continuar en la página.');
+    await expect(page).toHaveURL(/#step3$/);
+  }
   // Cada selector se identifica por el campo, nunca por IDs react-select-N.
   const estudios = [
     { institucion: 'UBA', nivel: 'Universitario', mes: 'Agosto' },
@@ -92,11 +100,18 @@ test('test', async ({ page }) => {
   );
   await completar(page.getByRole('textbox', { name: /^Mensaje adicional/ }), 'Soy estudiante de Medicina, con formación en Gestión y Asistencia en Quirófano, RCP, DEA y Primeros Auxilios. Cuento con experiencia en administración, recepción de pacientes, gestión de turnos y atención al público. Actualmente, también realizo un voluntariado en el Hospital de Clínicas.\n\nMe interesa especialmente desarrollarme en el ámbito de la salud y me encantaría tener la oportunidad de formar parte de su equipo, aportando mis conocimientos, experiencia, compromiso y calidez en la atención al paciente.\n\nAgradezco que puedan considerar mi perfil para las búsquedas actuales o futuras que se ajusten a mi formación y experiencia. Quedo a disposición para una entrevista.');
   const enviar = page.getByRole('button', { name: 'Enviar postulación', exact: true });
-  await expect(enviar).toBeEnabled();
+  // La intervención humana no debe agotar el tiempo del test.
+  test.setTimeout(0);
+  await revisarObligatorios(page);
   if (process.env.VALIDATE_ONLY === '1') {
     // Comprueba que el botón recibe clics sin enviar datos.
     await enviar.click({ trial: true });
     return;
   }
+  await intervenir(page, 'Revisá toda la postulación. Pulsá Resume únicamente cuando quieras confirmar el envío automático.');
+  await expect(enviar).toBeEnabled();
   await enviar.click();
+  // Esperar validaciones que se muestran luego del intento de envío.
+  await page.waitForTimeout(1500);
+  await revisarObligatorios(page);
 });

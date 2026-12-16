@@ -4,6 +4,18 @@ Requiere Node.js 20 o superior y npm.
 
 ## Pantalla local
 
+Antes de enviar una postulación de Hiringroom, el test siempre se pausa para
+revisión manual. Revisá y corregí los datos en el navegador. **Resume confirma
+el envío automático**; para cancelar, detené el test o cerrá el navegador.
+
+Si una automatización falla, el navegador queda abierto con Playwright Inspector.
+Podés completar los campos y enviar manualmente; pulsá **Resume** en Inspector
+cuando hayas terminado. El fallo original se conserva en el resultado del test.
+Hiringroom también cede el control si detecta campos inválidos u obligatorios
+pendientes, o si Continuar no logra avanzar. Durante la intervención no hay
+límite de tiempo. Usá el navegador visible (configurado por defecto).
+Las nuevas grabaciones del botón y de `npm run codegen` incluyen este control.
+
 Ejecutá `npm start` y abrí http://localhost:3000. Elegí URL, test y archivo;
 el test y archivo de ejemplo aparecen seleccionados. Podés cargar otro archivo
 desde tu equipo y ejecutar el test con el navegador visible.

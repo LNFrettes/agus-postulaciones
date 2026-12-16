@@ -12,6 +12,10 @@ export function adaptarArchivos(source) {
   return adapted === source ? source : `import { archivoLocal } from '../scripts/archivo-local.js';\n${adapted}`;
 }
 
+export function adaptarControlManual(source) {
+  return source.replace(/from (['"])@playwright\/test\1/g, "from '../scripts/control-manual.js'");
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const [output = 'tests/grabacion.spec.js', ...args] = process.argv.slice(2);
@@ -21,7 +25,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   ], { cwd: root, stdio: 'inherit' });
   if (result.status === 0) {
     const target = path.resolve(root, output);
-    writeFileSync(target, adaptarArchivos(readFileSync(target, 'utf8')));
+    writeFileSync(target, adaptarControlManual(adaptarArchivos(readFileSync(target, 'utf8'))));
     console.log('Grabación lista: los archivos usan la selección del front.');
   }
   if (result.error) console.error(result.error.message);
